@@ -217,3 +217,11 @@ Todo:
 - Fixed: env overrides (`UMLAUT_TEST`, `UMLAUT_RULES_DIR`, `UMLAUT_CMD_PREFIX`) are refused when euid 0; fixed `PATH` and `IFS` at top.
 - Decided: pkexec of the bundled script is accepted as is (applet code is user-writable by nature); not documented further.
 - Acknowledged: `uaccess` on all keyboards + `/dev/uinput` = same exposure as `input` group for the active-seat user (any of their processes can read keystrokes). Decided earlier (uaccess-only); to be stated in the Spices README.
+
+## Observation: touchpad freeze after first setup (2026-12-13)
+
+- First applet setup on this machine (new udev rule): ~1 s after the password prompt the touchpad stopped moving the pointer (clicks and external events fine; X still listed the device as enabled). `xinput disable 9; xinput enable 9` fixed it; toggling the touchpad in Cinnamon settings did not.
+- Not reproduced in a second Remove setup → Set up cycle.
+- Theory (unconfirmed): libinput "Disable While Typing" stuck because the daemon grabbed the keyboard while libinput still counted a key as down. Test if it recurs: `xinput set-prop <touchpad id> "libinput Disable While Typing Enabled" 0`.
+- Candidate mitigation (only if reproducible): daemon waits until no key is held before grabbing (`device.active_keys()`).
+- Re-check on `tester` (fresh user, fresh rule).
