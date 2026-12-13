@@ -500,7 +500,14 @@ class UmlautConfig:
 
 class UmlautDaemon:
     """Main daemon that intercepts and remaps keyboard events"""
-    
+
+    # Hotplug: wait for udev to finish (group/ACL) before opening a new device,
+    # retry on PermissionError (uaccess ACLs are applied after the node appears),
+    # then give up. All non-blocking, driven by the main loop (no threads/timers).
+    HOTPLUG_SETTLE_SEC = 0.3
+    HOTPLUG_RETRY_SEC = 0.2
+    HOTPLUG_GIVE_UP_SEC = 3.0
+
     def __init__(self):
         self.config = UmlautConfig()
         self.timeout_ms = self.config.timeout_ms
@@ -512,6 +519,7 @@ class UmlautDaemon:
         self.xdotool_available = False
         self._inotify_fd = None   # inotify fd for USB hotplug detection
         self._inotify_wd = None
+        self._pending_devices = {}  # path -> [first_seen, next_try] (monotonic secs)
         
         # Precompute set of valid compose keys for O(1) lookup
         # Extract compose keys from sequence tuples: (modifier, shift_flag, compose, ...)
@@ -1126,8 +1134,6 @@ class UmlautDaemon:
     def _check_xdotool(self):
         """Verify xdotool is available and working. Sets self.xdotool_available flag."""
         self.xdotool_available = False
-        self._inotify_fd = None   # inotify fd for USB hotplug detection
-        self._inotify_wd = None
 
         # Check for Wayland first
         if (os.environ.get('XDG_SESSION_TYPE') == 'wayland'
@@ -1203,15 +1209,50 @@ class UmlautDaemon:
         return new_paths
 
     def _check_new_devices(self, device_map: dict):
-        """Check inotify for new keyboards and grab them."""
-        new_paths = self._drain_inotify()
-        for path in new_paths:
-            if path in {dev.path for dev in self.devices}:
+        """Drain inotify and queue new event nodes for _process_pending_devices."""
+        now = time.monotonic()
+        known = {dev.path for dev in self.devices}
+        for path in self._drain_inotify():
+            if path in known or path in self._pending_devices:
+                continue
+            self._pending_devices[path] = [now, now + self.HOTPLUG_SETTLE_SEC]
+
+    def _next_pending_deadline(self):
+        """Monotonic time of the earliest pending retry, or None."""
+        if not self._pending_devices:
+            return None
+        return min(v[1] for v in self._pending_devices.values())
+
+    def _process_pending_devices(self, device_map: dict) -> bool:
+        """Try to open/grab queued devices whose retry time has come.
+
+        Returns True if a device was added to device_map. Never blocks.
+        A path leaves the queue on success, non-keyboard, vanished node, a
+        non-permission error, or after HOTPLUG_GIVE_UP_SEC of PermissionError.
+        """
+        added = False
+        now = time.monotonic()
+        for path in list(self._pending_devices):
+            first_seen, next_try = self._pending_devices[path]
+            if now < next_try:
                 continue
             try:
-                import time as _time
-                _time.sleep(0.3)  # Let udev settle
                 dev = evdev.InputDevice(path)
+            except PermissionError:
+                if now - first_seen < self.HOTPLUG_GIVE_UP_SEC:
+                    self._pending_devices[path][1] = now + self.HOTPLUG_RETRY_SEC
+                    continue
+                logger.warning(f"Hotplug: no permission for {path} after "
+                               f"{self.HOTPLUG_GIVE_UP_SEC:.0f}s — check udev rules/ACL")
+                del self._pending_devices[path]
+                continue
+            except OSError as ex:  # incl. FileNotFoundError: unplugged again
+                logger.debug(f"Hotplug: could not open {path}: {ex}")
+                del self._pending_devices[path]
+                continue
+
+            del self._pending_devices[path]
+            try:
                 if dev.name == 'umlaut-virtual-keyboard':
                     dev.close()
                     continue
@@ -1223,11 +1264,17 @@ class UmlautDaemon:
                     dev.grab()
                     self.devices.append(dev)
                     device_map[dev.fd] = dev
+                    added = True
                     logger.info(f"Hotplug: grabbed new keyboard {dev.name} at {path}")
                 else:
                     dev.close()
             except Exception as ex:
-                logger.debug(f"Hotplug: could not open {path}: {ex}")
+                logger.warning(f"Hotplug: could not grab {path}: {ex}")
+                try:
+                    dev.close()
+                except Exception:
+                    pass
+        return added
 
     def run(self):
         """Main event loop"""
@@ -1276,6 +1323,10 @@ class UmlautDaemon:
                 else:
                     deadline = now + 1.0  # IDLE: wake up at most every 1s
                 select_timeout = max(0.005, deadline - now)
+                pending_deadline = self._next_pending_deadline()
+                if pending_deadline is not None:
+                    select_timeout = min(select_timeout,
+                                         max(0.005, pending_deadline - time.monotonic()))
                 r, w, x = select.select(watch_fds, [], [], select_timeout)
 
                 # Handle inotify events (new USB keyboard plugged in)
@@ -1284,6 +1335,12 @@ class UmlautDaemon:
                     watch_fds = set(device_map.keys())
                     if self._inotify_fd is not None:
                         watch_fds.add(self._inotify_fd)
+
+                if self._pending_devices and self._process_pending_devices(device_map):
+                    watch_fds = set(device_map.keys())
+                    if self._inotify_fd is not None:
+                        watch_fds.add(self._inotify_fd)
+                    r = [fd for fd in r if fd in watch_fds]
 
                 for fd in r:
                     if fd == self._inotify_fd:
@@ -1312,6 +1369,7 @@ class UmlautDaemon:
     def cleanup(self):
         """Clean up resources"""
         self.running = False
+        self._pending_devices.clear()
         self.ungrab_devices()
         
         if self.uinput:

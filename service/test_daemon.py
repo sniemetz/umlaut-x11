@@ -328,5 +328,87 @@ class TestLoadSequenceConfig(unittest.TestCase):
         self.assertEqual(result['sequences'], {})
 
 
+class TestHotplugRetry(unittest.TestCase):
+    """Non-blocking hotplug queue: settle delay, retry on PermissionError, give-up."""
+
+    def setUp(self):
+        with patch.object(UmlautConfig, "load_config", lambda self: None):
+            self.d = _dm.UmlautDaemon()
+        self.map = {}
+        self.path = "/dev/input/event99"
+
+    def _keyboard(self):
+        dev = MagicMock()
+        dev.name = "Test keyboard"
+        dev.fd = 42
+        dev.capabilities.return_value = {ecodes.EV_KEY: [
+            ecodes.KEY_A, ecodes.KEY_SPACE, ecodes.KEY_ENTER, ecodes.KEY_BACKSPACE,
+            ecodes.KEY_LEFTSHIFT, ecodes.KEY_LEFTCTRL]}
+        return dev
+
+    def _queue(self, first_seen, next_try):
+        self.d._pending_devices[self.path] = [first_seen, next_try]
+
+    def test_queue_skips_known_and_duplicates(self):
+        with patch.object(self.d, "_drain_inotify", return_value=[self.path, self.path]):
+            self.d._check_new_devices(self.map)
+        self.assertEqual(list(self.d._pending_devices), [self.path])
+
+    def test_not_due_is_untouched(self):
+        import time
+        self._queue(time.monotonic(), time.monotonic() + 10)
+        with patch.object(_dm.evdev, "InputDevice") as idev:
+            self.assertFalse(self.d._process_pending_devices(self.map))
+            idev.assert_not_called()
+        self.assertIn(self.path, self.d._pending_devices)
+
+    def test_permission_error_is_retried_then_succeeds(self):
+        import time
+        now = time.monotonic()
+        self._queue(now, now - 1)
+        kb = self._keyboard()
+        with patch.object(_dm.evdev, "InputDevice", side_effect=[PermissionError(), kb]):
+            self.assertFalse(self.d._process_pending_devices(self.map))
+            self.assertIn(self.path, self.d._pending_devices)      # still queued
+            self.d._pending_devices[self.path][1] = now - 1         # retry due
+            self.assertTrue(self.d._process_pending_devices(self.map))
+        kb.grab.assert_called_once()
+        self.assertIn(42, self.map)
+        self.assertNotIn(self.path, self.d._pending_devices)
+
+    def test_permission_error_gives_up(self):
+        import time
+        now = time.monotonic()
+        self._queue(now - self.d.HOTPLUG_GIVE_UP_SEC - 1, now - 1)
+        with patch.object(_dm.evdev, "InputDevice", side_effect=PermissionError()):
+            self.assertFalse(self.d._process_pending_devices(self.map))
+        self.assertEqual(self.d._pending_devices, {})
+
+    def test_vanished_node_dropped_without_retry(self):
+        import time
+        now = time.monotonic()
+        self._queue(now, now - 1)
+        with patch.object(_dm.evdev, "InputDevice", side_effect=FileNotFoundError()):
+            self.d._process_pending_devices(self.map)
+        self.assertEqual(self.d._pending_devices, {})
+
+    def test_non_keyboard_closed_and_dropped(self):
+        import time
+        now = time.monotonic()
+        self._queue(now, now - 1)
+        mouse = self._keyboard()
+        mouse.capabilities.return_value = {ecodes.EV_KEY: [ecodes.KEY_A]}
+        with patch.object(_dm.evdev, "InputDevice", return_value=mouse):
+            self.assertFalse(self.d._process_pending_devices(self.map))
+        mouse.close.assert_called_once()
+        mouse.grab.assert_not_called()
+        self.assertEqual(self.d._pending_devices, {})
+
+    def test_next_deadline(self):
+        self.assertIsNone(self.d._next_pending_deadline())
+        self._queue(1.0, 5.0)
+        self.assertEqual(self.d._next_pending_deadline(), 5.0)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
