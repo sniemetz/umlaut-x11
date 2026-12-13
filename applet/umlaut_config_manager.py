@@ -781,6 +781,7 @@ class SequenceEditorDialog(Gtk.Window):
         self._test_active = True
         # Write flag file so daemon passes through
         try:
+            TEST_MODE_FILE.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             TEST_MODE_FILE.touch()
         except Exception:
             pass

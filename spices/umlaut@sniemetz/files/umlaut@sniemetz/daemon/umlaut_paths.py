@@ -6,6 +6,7 @@ Import this in all umlaut scripts to avoid hardcoded path duplication.
 
 from pathlib import Path
 import json
+import os
 import logging
 
 logger = logging.getLogger('umlaut')
@@ -49,7 +50,15 @@ UMLAUT_CTL        = _resolve_ctl(INSTALL_DIR)
 SYSTEM_ICON_DIR   = _resolve_icon_dir(INSTALL_DIR)
 
 # ── Runtime flags ────────────────────────────────────────────────────────
-TEST_MODE_FILE    = Path('/tmp/umlaut_test_mode')
+def _resolve_test_mode_file():
+    """Per-user flag path. Never in world-writable /tmp: another local user
+    could create the file and disable compose sequences for everyone."""
+    run = os.environ.get('XDG_RUNTIME_DIR') or f'/run/user/{os.getuid()}'
+    base = Path(run) if Path(run).is_dir() else Path(f'/tmp/umlaut-{os.getuid()}')
+    return base / 'umlaut' / 'test_mode'
+
+
+TEST_MODE_FILE    = _resolve_test_mode_file()
 
 # ── User paths ────────────────────────────────────────────────────────────
 USER_CONFIG_DIR   = Path.home() / '.config' / 'umlaut'

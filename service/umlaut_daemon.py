@@ -27,7 +27,7 @@ try:
     from umlaut_paths import load_sequence_config, TEST_MODE_FILE
 except ImportError:
     load_sequence_config = None  # graceful degradation if not installed yet
-    TEST_MODE_FILE = Path('/tmp/umlaut_test_mode')
+    TEST_MODE_FILE = Path(os.environ.get('XDG_RUNTIME_DIR', f'/run/user/{os.getuid()}')) / 'umlaut' / 'test_mode'
 
 # Logging will be configured in main() based on args
 logger = logging.getLogger('umlaut')

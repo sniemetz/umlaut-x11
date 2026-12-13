@@ -177,6 +177,28 @@ Prereq: system install removed (`./uninstall.sh`, answer N to both prompts), uac
 - Test by symlinking `~/.local/share/cinnamon/applets/umlaut@sniemetz` → `spices/umlaut@sniemetz/files/umlaut@sniemetz`, or copying.
 - The system install (Python tray) must be uninstalled first: the duplicate guard makes the applet refuse to start while it exists, and both would write the same `~/.config/systemd/user/umlaut.service` with different `ExecStart` paths.
 
+## First-run setup — todo (started 2026-12-13)
+
+Vertical panel: tested OK (2026-12-13).
+
+Design (pending decisions D1–D4 below). Two scripts in `files/umlaut@sniemetz/scripts/` (applet-only, not synced):
+- `setup-root.sh` — run via `pkexec`, constant content, idempotent: install missing distro packages, write `/etc/udev/rules.d/71-umlaut-uaccess.rules`, reload + trigger udev.
+- `setup-user.sh` — no privileges: copy default configs (never overwrite), seed `enabled_sequences`, generate `~/.config/systemd/user/umlaut.service` from `daemon/umlaut.service` (ExecStart → bundled daemon, `Environment=PYTHONDONTWRITEBYTECODE=1`), `systemctl --user daemon-reload`, `enable --now`.
+- `uninstall-root.sh` / `uninstall-user.sh` — mirror: stop+disable, remove unit, remove rule, `setfacl -b` on event nodes and `/dev/uinput`, keep `~/.config/umlaut`.
+
+Todo:
+- [ ] D1–D4 decided
+- [x] (security review finding, pre-existing since v1.0) test-mode flag `/tmp/umlaut_test_mode` is world-creatable: another local user can disable all daemons' compose sequences, and daemon startup cleanup can't remove their file (sticky `/tmp`). Availability only. Fix: `$XDG_RUNTIME_DIR/umlaut/test_mode` (dir 0700, fallback when unset) in `lib/umlaut_paths.py` + test; re-sync. Done.
+- [ ] `scripts/setup-user.sh` (+ shell tests against a temp HOME)
+- [ ] `scripts/setup-root.sh`
+- [ ] applet: dependency check (python3-evdev, xdotool, python3-gi, gir1.2-gtk-4.0) and udev-rule check → decide what "Set up" must run
+- [ ] applet: `_onSetup()` — run root step (pkexec) then user step, with status/notifications and error handling (pkexec cancelled = 126/127, script failure)
+- [ ] applet: `setup` state shows what is missing
+- [ ] `scripts/uninstall-*.sh` + menu entry "Remove setup…" (or documented command)
+- [ ] `spices/` validate + sync check
+- [ ] manual test on this machine (remove unit + rule, run setup from the applet) and on `tester` (fresh user, no configs)
+- [ ] README (Spices) requirements/first-run section; doc update
+
 ## Open questions to research
 
 1. **Logout avoidance:** ~~can uaccess replace the group?~~ Opening works without group/logout (see test result). Remaining: full daemon run under the user service with ACL only (grab + uinput emit), hotplug, seat switch, uninstall cleanup of stale ACLs. Security trade-off vs. group (any process of the active-seat user can read keystrokes — same as `input` group).

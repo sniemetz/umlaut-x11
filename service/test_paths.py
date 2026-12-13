@@ -55,6 +55,25 @@ class TestResolveHelpers(unittest.TestCase):
         self.assertEqual(up._resolve_icon_dir(self.tmp), up._SYSTEM_ICON_DIR)
 
 
+class TestTestModeFile(unittest.TestCase):
+
+    def test_uses_xdg_runtime_dir(self):
+        import os, unittest.mock as m
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp, True)
+        with m.patch.dict(os.environ, {'XDG_RUNTIME_DIR': tmp}):
+            self.assertEqual(up._resolve_test_mode_file(), Path(tmp) / 'umlaut' / 'test_mode')
+
+    def test_never_world_writable_tmp_flat_file(self):
+        self.assertNotEqual(up.TEST_MODE_FILE, Path('/tmp/umlaut_test_mode'))
+
+    def test_fallback_when_runtime_dir_missing(self):
+        import os, unittest.mock as m
+        with m.patch.dict(os.environ, {'XDG_RUNTIME_DIR': '/nonexistent-xyz'}), \
+             m.patch('pathlib.Path.is_dir', return_value=False):
+            self.assertEqual(up._resolve_test_mode_file(),
+                             Path(f'/tmp/umlaut-{os.getuid()}') / 'umlaut' / 'test_mode')
+
+
 class TestBundledImport(unittest.TestCase):
     """Copy the bundle layout to a temp dir and import umlaut_paths from there."""
 
