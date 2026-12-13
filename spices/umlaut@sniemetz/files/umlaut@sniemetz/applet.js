@@ -349,6 +349,7 @@ class UmlautApplet extends Applet.IconApplet {
   // First-run setup: privileged step (pkexec: packages + udev rule), then the
   // user step (configs + systemd unit + enable/start). Both scripts are idempotent.
   _onSetup() {
+    global.log(`${UUID}: _onSetup clicked (setupRunning=${this.setupRunning}, depsMissing=${this.depsMissing})`);
     if (this.setupRunning) return;
     const dir = this.appletDir + "/scripts";
     const rootScript = dir + "/setup-root.sh";
@@ -382,7 +383,9 @@ class UmlautApplet extends Applet.IconApplet {
     };
     if (!needRoot) return runUser();
 
+    global.log(`${UUID}: running pkexec ${rootScript}`);
     run(`pkexec ${GLib.shell_quote(rootScript)}`, (out, err, code) => {
+      global.log(`${UUID}: pkexec exit ${code} out=[${out}] err=[${err}]`);
       if (this.destroyed) return;
       if (code === PKEXEC_DISMISSED) return finish(false, _("Setup cancelled: authorization was not given."));
       if (code === PKEXEC_FAILED) return finish(false, _("Setup failed: could not authenticate."));
