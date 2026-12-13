@@ -7,18 +7,25 @@
 #   3. load the uinput module if /dev/uinput is missing
 #   4. reload udev rules and re-trigger input + uinput so the ACL applies now
 # Exit codes: 0 ok, 1 failure, 2 unsupported system (no apt).
-# Test overrides (UMLAUT_TEST=1 only; pkexec strips the environment anyway):
+# Test overrides (UMLAUT_TEST=1, honoured ONLY when not running as root):
 #   UMLAUT_RULES_DIR, UMLAUT_CMD_PREFIX (dir with stub apt-get/dpkg-query/udevadm/modprobe)
 set -eu
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+IFS=$' \t\n'
 
 PACKAGES=(python3-evdev xdotool python3-gi gir1.2-gtk-3.0)
 RULE_NAME=71-umlaut-uaccess.rules
 RULES_DIR=/etc/udev/rules.d
 CMD_PREFIX=""
-if [ "${UMLAUT_TEST:-}" = 1 ]; then
+if [ "$(id -u)" -eq 0 ]; then
+  # Running privileged: environment overrides are never allowed.
+  if [ -n "${UMLAUT_TEST:-}${UMLAUT_RULES_DIR:-}${UMLAUT_CMD_PREFIX:-}" ]; then
+    echo "refusing to run as root with UMLAUT_* overrides set" >&2; exit 1
+  fi
+elif [ "${UMLAUT_TEST:-}" = 1 ]; then
   RULES_DIR="${UMLAUT_RULES_DIR:-$RULES_DIR}"
   CMD_PREFIX="${UMLAUT_CMD_PREFIX:-}"
-elif [ "$(id -u)" -ne 0 ]; then
+else
   echo "must run as root (use pkexec)" >&2; exit 1
 fi
 cmd() { local n="$1"; shift; if [ -n "$CMD_PREFIX" ]; then "$CMD_PREFIX/$n" "$@"; else "$n" "$@"; fi; }
