@@ -215,5 +215,5 @@ Todo:
 ## Security review notes — setup-root.sh (2026-12-13)
 
 - Fixed: env overrides (`UMLAUT_TEST`, `UMLAUT_RULES_DIR`, `UMLAUT_CMD_PREFIX`) are refused when euid 0; fixed `PATH` and `IFS` at top.
-- Open (decision needed): `pkexec` runs a script from the applet dir (user-writable, `~/.local/share/cinnamon/applets/`). Any process running as the user could edit it (or `applet.js`) before the user approves the auth prompt. Same trust model as Sensors@claudiux pkexec scripts; inherent to a Spices applet (applet code itself is user-writable). Options: (a) accept + document; (b) applet copies the script to a root-owned temp via the pkexec step and shows its hash/content in the prompt message; (c) ship a root-owned helper + polkit policy (needs a package, outside Spices scope). Raise in the informal Spices review question.
+- Decided: pkexec of the bundled script is accepted as is (applet code is user-writable by nature); not documented further.
 - Acknowledged: `uaccess` on all keyboards + `/dev/uinput` = same exposure as `input` group for the active-seat user (any of their processes can read keystrokes). Decided earlier (uaccess-only); to be stated in the Spices README.
