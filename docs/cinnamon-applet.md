@@ -187,9 +187,9 @@ Design (pending decisions D1–D4 below). Two scripts in `files/umlaut@sniemetz/
 - `uninstall-root.sh` / `uninstall-user.sh` — mirror: stop+disable, remove unit, remove rule, `setfacl -b` on event nodes and `/dev/uinput`, keep `~/.config/umlaut`.
 
 Todo:
-- [ ] D1–D4 decided
+- [x] D1–D4 decided (suggestions: pkexec constant scripts, apt only, notify+status line, enable+start)
 - [x] (security review finding, pre-existing since v1.0) test-mode flag `/tmp/umlaut_test_mode` is world-creatable: another local user can disable all daemons' compose sequences, and daemon startup cleanup can't remove their file (sticky `/tmp`). Availability only. Fix: `$XDG_RUNTIME_DIR/umlaut/test_mode` (dir 0700, fallback when unset) in `lib/umlaut_paths.py` + test; re-sync. Done.
-- [ ] `scripts/setup-user.sh` (+ shell tests against a temp HOME)
+- [x] `scripts/setup-user.sh` + `service/test_setup_user.sh` (22 checks, temp HOME, stub systemctl; not yet run for real)
 - [ ] `scripts/setup-root.sh`
 - [ ] applet: dependency check (python3-evdev, xdotool, python3-gi, gir1.2-gtk-4.0) and udev-rule check → decide what "Set up" must run
 - [ ] applet: `_onSetup()` — run root step (pkexec) then user step, with status/notifications and error handling (pkexec cancelled = 126/127, script failure)
