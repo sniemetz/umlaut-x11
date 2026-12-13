@@ -225,3 +225,4 @@ Todo:
 - Theory (unconfirmed): libinput "Disable While Typing" stuck because the daemon grabbed the keyboard while libinput still counted a key as down. Test if it recurs: `xinput set-prop <touchpad id> "libinput Disable While Typing Enabled" 0`.
 - Candidate mitigation (only if reproducible): daemon waits until no key is held before grabbing (`device.active_keys()`).
 - Re-check on `tester` (fresh user, fresh rule).
+- Fresh-user test on `tester` (2026-12-13): full setup via applet worked, touchpad unaffected, compose works. Freeze not reproduced (1 of 3 setups on the main account). Treated as one-off; revisit only if it recurs.
