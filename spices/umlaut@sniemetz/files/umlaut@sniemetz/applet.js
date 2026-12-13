@@ -4,6 +4,7 @@ const Main       = imports.ui.main;
 const Util       = imports.misc.util;
 const Mainloop   = imports.mainloop;
 const GLib       = imports.gi.GLib;
+const Gio        = imports.gi.Gio;
 const Pango      = imports.gi.Pango;
 const ModalDialog = imports.ui.modalDialog;
 const Gettext    = imports.gettext;
@@ -53,6 +54,15 @@ function run(cmd, cb) {
 function cleanLogLine(line) {
   let m = line.replace(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d+ - \S+ - (ERROR|FATAL|CRITICAL|WARNING|INFO) - /, "");
   return m.length > MAX_ERROR_CHARS ? m.slice(0, MAX_ERROR_CHARS - 1) + "…" : m;
+}
+
+// Spices may install files without the exec bit; set it directly (no process spawn).
+function makeExecutable(path) {
+  try {
+    Gio.File.new_for_path(path).set_attribute_uint32("unix::mode", 0o100755, Gio.FileQueryInfoFlags.NONE, null);
+  } catch (e) {
+    global.logError(`${UUID}: chmod ${path}: ${e.message}`);
+  }
 }
 
 function readJson(path) {
@@ -344,7 +354,7 @@ class UmlautApplet extends Applet.IconApplet {
     const rootScript = dir + "/setup-root.sh";
     const userScript = dir + "/setup-user.sh";
     for (const f of [rootScript, userScript, this.daemonDir + "/umlaut_daemon.py"])
-      if (GLib.file_test(f, GLib.FileTest.EXISTS)) GLib.spawn_command_line_sync(`chmod 755 ${GLib.shell_quote(f)}`);
+      if (GLib.file_test(f, GLib.FileTest.EXISTS)) makeExecutable(f);
 
     this.setupRunning = true;
     this.statusItem.label.set_text(_("⚙ Setting up..."));
@@ -398,7 +408,7 @@ class UmlautApplet extends Applet.IconApplet {
     const userScript = dir + "/uninstall-user.sh";
     const rootScript = dir + "/uninstall-root.sh";
     for (const f of [userScript, rootScript])
-      if (GLib.file_test(f, GLib.FileTest.EXISTS)) GLib.spawn_command_line_sync(`chmod 755 ${GLib.shell_quote(f)}`);
+      if (GLib.file_test(f, GLib.FileTest.EXISTS)) makeExecutable(f);
 
     this.setupRunning = true;
     this.statusItem.label.set_text(_("⚙ Removing setup..."));
