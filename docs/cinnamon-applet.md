@@ -194,7 +194,7 @@ Todo:
 - [x] applet: dependency check (once at load + after setup: evdev/gi/Gtk3 import, xdotool in PATH), udev-rule file check, unit file check; root step skipped if packages+rule present
 - [x] (written, untested in Cinnamon) applet: `_onSetup()` — run root step (pkexec) then user step, with status/notifications and error handling (pkexec cancelled = 126/127, script failure)
 - [x] (written, untested) applet: `setup` state shows what is missing
-- [ ] `scripts/uninstall-*.sh` + menu entry "Remove setup…" (or documented command)
+- [x] (written; scripts tested with stubs 14/14, menu untested) `scripts/uninstall-{user,root}.sh` + menu "Remove setup..." (ConfirmDialog; user step first, then pkexec)
 - [ ] `spices/` validate + sync check
 - [ ] manual test on this machine (remove unit + rule, run setup from the applet) and on `tester` (fresh user, no configs)
 - [ ] README (Spices) requirements/first-run section; doc update

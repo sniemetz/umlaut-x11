@@ -5,6 +5,7 @@ const Util       = imports.misc.util;
 const Mainloop   = imports.mainloop;
 const GLib       = imports.gi.GLib;
 const Pango      = imports.gi.Pango;
+const ModalDialog = imports.ui.modalDialog;
 const Gettext    = imports.gettext;
 
 const UUID = "umlaut@sniemetz";
@@ -112,12 +113,14 @@ class UmlautApplet extends Applet.IconApplet {
     this.stopItem = new PopupMenu.PopupMenuItem(_("Stop"));
     this.restartItem = new PopupMenu.PopupMenuItem(_("Restart"));
     this.configureItem = new PopupMenu.PopupMenuItem(_("Configure..."));
+    this.removeItem = new PopupMenu.PopupMenuItem(_("Remove setup..."));
 
     this.setupItem.connect("activate", () => this._onSetup());
     this.startItem.connect("activate", () => this._onControl("start", true));
     this.stopItem.connect("activate", () => this._onControl("stop", false));
     this.restartItem.connect("activate", () => this._onControl("restart", true));
     this.configureItem.connect("activate", () => this._onConfigure());
+    this.removeItem.connect("activate", () => this._onRemove());
 
     this.menu.addMenuItem(this.statusItem);
     this.menu.addMenuItem(this.errorItem);
@@ -128,6 +131,7 @@ class UmlautApplet extends Applet.IconApplet {
     this.menu.addMenuItem(this.restartItem);
     this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
     this.menu.addMenuItem(this.configureItem);
+    this.menu.addMenuItem(this.removeItem);
   }
 
   on_applet_clicked() {
@@ -179,6 +183,8 @@ class UmlautApplet extends Applet.IconApplet {
       item.setSensitive(s[key][1]);
     }
     this.configureItem.setSensitive(state !== "conflict");
+    this.removeItem.actor.visible = state !== "conflict";
+    this.removeItem.setSensitive(!this.setupRunning);
   }
 
   // Refuse to run next to the personal-repo (system) install: both would write
@@ -374,6 +380,52 @@ class UmlautApplet extends Applet.IconApplet {
         return finish(false, _("Setup needs apt. Install manually: python3-evdev xdotool python3-gi gir1.2-gtk-3.0"));
       if (code !== 0) return finish(false, _("Setup failed: ") + cleanLogLine(err || out || _("privileged step failed")));
       runUser();
+    });
+  }
+
+  // Undo setup: stop + remove the user service, then (pkexec) remove the udev
+  // rule and clear its ACLs. Keeps ~/.config/umlaut and installed packages.
+  _onRemove() {
+    if (this.setupRunning) return;
+    const dlg = new ModalDialog.ConfirmDialog(
+      _("Remove the Ümlaut setup?\n\nThis stops the daemon, removes its service and the device access rule (administrator password needed). Your settings in ~/.config/umlaut and installed packages are kept."),
+      () => this._doRemove());
+    dlg.open();
+  }
+
+  _doRemove() {
+    const dir = this.appletDir + "/scripts";
+    const userScript = dir + "/uninstall-user.sh";
+    const rootScript = dir + "/uninstall-root.sh";
+    for (const f of [userScript, rootScript])
+      if (GLib.file_test(f, GLib.FileTest.EXISTS)) GLib.spawn_command_line_sync(`chmod 755 ${GLib.shell_quote(f)}`);
+
+    this.setupRunning = true;
+    this.statusItem.label.set_text(_("⚙ Removing setup..."));
+    this.removeItem.setSensitive(false);
+    this.setupItem.setSensitive(false);
+
+    const finish = (ok, msg) => {
+      this.setupRunning = false;
+      if (this.destroyed) return;
+      if (ok) Main.notify(_("Ümlaut"), msg); else Main.notifyError(_("Ümlaut"), msg);
+      this.depsMissing = null;
+      this.configError = false;
+      this.configErrorMsg = "";
+      this.expectedRunning = null;
+      this._startPolling();
+      this._tick();
+    };
+
+    run(`bash ${GLib.shell_quote(userScript)}`, (out, err, code) => {
+      if (this.destroyed) return;
+      if (code !== 0) return finish(false, _("Removal failed: ") + cleanLogLine(err || out || _("user step failed")));
+      run(`pkexec ${GLib.shell_quote(rootScript)}`, (out2, err2, code2) => {
+        if (code2 === PKEXEC_DISMISSED) return finish(false, _("Service removed, but the device access rule is still installed (authorization not given). Run \"Remove setup\" again to finish."));
+        if (code2 === PKEXEC_FAILED) return finish(false, _("Service removed, but could not authenticate to remove the device access rule."));
+        if (code2 !== 0) return finish(false, _("Removal failed: ") + cleanLogLine(err2 || out2 || _("privileged step failed")));
+        finish(true, _("Setup removed."));
+      });
     });
   }
 
