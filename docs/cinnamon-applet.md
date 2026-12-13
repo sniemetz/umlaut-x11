@@ -191,9 +191,9 @@ Todo:
 - [x] (security review finding, pre-existing since v1.0) test-mode flag `/tmp/umlaut_test_mode` is world-creatable: another local user can disable all daemons' compose sequences, and daemon startup cleanup can't remove their file (sticky `/tmp`). Availability only. Fix: `$XDG_RUNTIME_DIR/umlaut/test_mode` (dir 0700, fallback when unset) in `lib/umlaut_paths.py` + test; re-sync. Done.
 - [x] `scripts/setup-user.sh` + `service/test_setup_user.sh` (22 checks, temp HOME, stub systemctl; not yet run for real)
 - [x] `scripts/setup-root.sh` + `service/test_setup_root.sh` (17 checks, stubbed; not yet run for real). Packages: python3-evdev xdotool python3-gi gir1.2-gtk-3.0 (config manager is GTK3, not GTK4). Open: uinput module only modprobed, not persisted via modules-load.d
-- [ ] applet: dependency check (python3-evdev, xdotool, python3-gi, gir1.2-gtk-4.0) and udev-rule check → decide what "Set up" must run
-- [ ] applet: `_onSetup()` — run root step (pkexec) then user step, with status/notifications and error handling (pkexec cancelled = 126/127, script failure)
-- [ ] applet: `setup` state shows what is missing
+- [x] applet: dependency check (once at load + after setup: evdev/gi/Gtk3 import, xdotool in PATH), udev-rule file check, unit file check; root step skipped if packages+rule present
+- [x] (written, untested in Cinnamon) applet: `_onSetup()` — run root step (pkexec) then user step, with status/notifications and error handling (pkexec cancelled = 126/127, script failure)
+- [x] (written, untested) applet: `setup` state shows what is missing
 - [ ] `scripts/uninstall-*.sh` + menu entry "Remove setup…" (or documented command)
 - [ ] `spices/` validate + sync check
 - [ ] manual test on this machine (remove unit + rule, run setup from the applet) and on `tester` (fresh user, no configs)

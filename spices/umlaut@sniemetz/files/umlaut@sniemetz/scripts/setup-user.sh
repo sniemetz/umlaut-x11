@@ -17,6 +17,9 @@ SYSTEMCTL="${UMLAUT_SYSTEMCTL:-systemctl}"
 [ -f "$DAEMON_DIR/umlaut_daemon.py" ] || { echo "daemon not found: $DAEMON_DIR/umlaut_daemon.py" >&2; exit 1; }
 [ -f "$DAEMON_DIR/umlaut.service" ]   || { echo "unit template not found: $DAEMON_DIR/umlaut.service" >&2; exit 1; }
 
+# Spices may install files without the exec bit; ExecStart needs it.
+chmod 755 "$DAEMON_DIR/umlaut_daemon.py" 2>/dev/null || true
+
 # --- configs
 mkdir -p "$CONF_DIR"
 for f in "$BUNDLE"/config/*.config.json; do

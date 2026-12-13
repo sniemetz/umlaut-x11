@@ -21,6 +21,11 @@ const SERVICE         = "umlaut";
 const SYSTEM_DIR      = "/usr/local/bin/umlaut-scripts";  // personal-repo install
 const USER_CONFIG_DIR = GLib.get_home_dir() + "/.config/umlaut";
 const UNIT_FILE       = GLib.get_home_dir() + "/.config/systemd/user/umlaut.service";
+const UDEV_RULE       = "/etc/udev/rules.d/71-umlaut-uaccess.rules";
+// pkexec exit codes: 126 = authorization dismissed/not obtained, 127 = could not authenticate
+const PKEXEC_DISMISSED = 126;
+const PKEXEC_FAILED    = 127;
+const SETUP_UNSUPPORTED = 2;   // setup-root.sh: no apt
 
 // Ported from applet/umlaut_applet.py (_STATE table). Per state: menu label,
 // icon state, and which control items are shown / enabled.
@@ -75,6 +80,8 @@ class UmlautApplet extends Applet.IconApplet {
     this.configErrorMsg = "";
     this.pollId = 0;
     this.destroyed = false;
+    this.setupRunning = false;
+    this.depsMissing = null;       // null = not checked yet, else bool
 
     this._buildMenu();
     this._applyState("inactive");
@@ -161,11 +168,12 @@ class UmlautApplet extends Applet.IconApplet {
 
     const msg = (state === "failed" || state === "error") ? this.configErrorMsg :
                 state === "conflict" ? _("Uninstall the system version first.") :
-                state === "setup" ? _("Daemon service is not installed yet.") : "";
+                state === "setup" ? _("Missing: ") + this._missing().join(", ") : "";
     this.errorItem.label.set_text(msg);
     this.errorItem.actor.visible = msg !== "";
 
     this.setupItem.actor.visible = state === "setup";
+    this.setupItem.setSensitive(!this.setupRunning);
     for (const [item, key] of [[this.startItem, "start"], [this.stopItem, "stop"], [this.restartItem, "restart"]]) {
       item.actor.visible = s[key][0];
       item.setSensitive(s[key][1]);
@@ -177,7 +185,7 @@ class UmlautApplet extends Applet.IconApplet {
   // the same ~/.config/systemd/user/umlaut.service. Re-checked on every poll so
   // the state clears itself once the system install is removed.
   _tick() {
-    if (this.destroyed) return;
+    if (this.destroyed || this.setupRunning) return;
     if (GLib.file_test(SYSTEM_DIR + "/umlaut_daemon.py", GLib.FileTest.EXISTS)) {
       if (this.state !== "conflict") this._applyState("conflict");
       return;
@@ -207,8 +215,31 @@ class UmlautApplet extends Applet.IconApplet {
     });
   }
 
+  // What first-run setup would have to provide (empty = nothing to do).
+  _missing() {
+    const m = [];
+    if (this.depsMissing) m.push(_("required packages"));
+    if (!GLib.file_test(UDEV_RULE, GLib.FileTest.EXISTS)) m.push(_("device access rule"));
+    if (!GLib.file_test(UNIT_FILE, GLib.FileTest.EXISTS)) m.push(_("daemon service"));
+    return m;
+  }
+
+  // Packages: checked once at load and again after setup (not on every poll).
+  _checkDeps(cb) {
+    const noXdotool = GLib.find_program_in_path("xdotool") === null;
+    run(`python3 -c "import evdev, gi; gi.require_version('Gtk', '3.0')"`, (out, err, code) => {
+      if (this.destroyed) return;
+      this.depsMissing = noXdotool || code !== 0;
+      cb();
+    });
+  }
+
   _updateStatus() {
-    if (!GLib.file_test(UNIT_FILE, GLib.FileTest.EXISTS)) {
+    if (this.depsMissing === null) {
+      this._checkDeps(() => this._updateStatus());
+      return;
+    }
+    if (this._missing().length > 0) {
       this._applyState("setup");
       return;
     }
@@ -299,9 +330,51 @@ class UmlautApplet extends Applet.IconApplet {
     });
   }
 
+  // First-run setup: privileged step (pkexec: packages + udev rule), then the
+  // user step (configs + systemd unit + enable/start). Both scripts are idempotent.
   _onSetup() {
-    // TODO: first-run setup via pkexec (udev uaccess rule, packages, unit file).
-    Main.notify(_("Ümlaut"), _("Setup is not implemented yet."));
+    if (this.setupRunning) return;
+    const dir = this.appletDir + "/scripts";
+    const rootScript = dir + "/setup-root.sh";
+    const userScript = dir + "/setup-user.sh";
+    for (const f of [rootScript, userScript, this.daemonDir + "/umlaut_daemon.py"])
+      if (GLib.file_test(f, GLib.FileTest.EXISTS)) GLib.spawn_command_line_sync(`chmod 755 ${GLib.shell_quote(f)}`);
+
+    this.setupRunning = true;
+    this.statusItem.label.set_text(_("⚙ Setting up..."));
+    this.setupItem.setSensitive(false);
+
+    const finish = (ok, msg) => {
+      this.setupRunning = false;
+      if (this.destroyed) return;
+      if (ok) Main.notify(_("Ümlaut"), msg); else Main.notifyError(_("Ümlaut"), msg);
+      this.depsMissing = null;       // re-check packages
+      this.configError = false;
+      this.configErrorMsg = "";
+      this._startPolling();
+      this._tick();
+    };
+
+    // Only fully-installed pieces are skipped; the root step is needed iff packages or the rule are missing.
+    const needRoot = this.depsMissing !== false || !GLib.file_test(UDEV_RULE, GLib.FileTest.EXISTS);
+    const runUser = () => {
+      run(`bash ${GLib.shell_quote(userScript)}`, (out, err, code) => {
+        if (code !== 0) return finish(false, _("Setup failed: ") + cleanLogLine(err || out || _("user step failed")));
+        this.expectedRunning = true;
+        finish(true, _("Setup complete. Ümlaut is starting."));
+      });
+    };
+    if (!needRoot) return runUser();
+
+    run(`pkexec ${GLib.shell_quote(rootScript)}`, (out, err, code) => {
+      if (this.destroyed) return;
+      if (code === PKEXEC_DISMISSED) return finish(false, _("Setup cancelled: authorization was not given."));
+      if (code === PKEXEC_FAILED) return finish(false, _("Setup failed: could not authenticate."));
+      if (code === SETUP_UNSUPPORTED)
+        return finish(false, _("Setup needs apt. Install manually: python3-evdev xdotool python3-gi gir1.2-gtk-3.0"));
+      if (code !== 0) return finish(false, _("Setup failed: ") + cleanLogLine(err || out || _("privileged step failed")));
+      runUser();
+    });
   }
 
   on_applet_removed_from_panel() {
