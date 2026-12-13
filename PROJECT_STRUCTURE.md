@@ -26,14 +26,13 @@ umlaut/
 ├── applet/                     # GUI components
 │   ├── umlaut_applet.py        # System tray applet
 │   ├── umlaut_config_manager.py# Config manager GUI
-│   ├── umlaut_paths.py         # Dev copy (canonical is repo root umlaut_paths.py)
 │   └── umlaut-applet.desktop   # Autostart entry
 │
 └── service/                    # Core daemon and CLI
     ├── umlaut_daemon.py        # Keyboard remapping daemon
     ├── umlaut                  # CLI control script
     ├── umlaut.service          # Systemd user service
-    └── test_daemon.py          # Unit tests (40 tests)
+    └── test_daemon.py          # Unit tests
 ```
 
 ## Installation Paths

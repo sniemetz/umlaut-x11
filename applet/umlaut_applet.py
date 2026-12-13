@@ -21,7 +21,7 @@ import os
 import logging
 import signal
 from umlaut_paths import (
-    APPLET_SCRIPT, USER_SETTINGS,
+    APPLET_SCRIPT, CONFIG_MGR_SCRIPT, USER_SETTINGS,
     UMLAUT_CTL, SYSTEM_ICON_DIR as _SYS_ICON_DIR,
     USER_ICON_DIR as _USR_ICON_DIR,
     USER_CONFIG_DIR as _USR_CFG_DIR,
@@ -323,7 +323,7 @@ class UmlautApplet:
                        capture_output=True)
         try:
             self.manager_process = subprocess.Popen(
-                ['/usr/local/bin/umlaut-scripts/umlaut_config_manager.py'])
+                [str(CONFIG_MGR_SCRIPT)])
         except Exception as e:
             logger.error(f"Failed to open config manager: {e}")
 

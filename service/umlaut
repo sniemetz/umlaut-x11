@@ -10,10 +10,12 @@ import json
 from pathlib import Path
 
 sys.path.insert(0, '/usr/local/bin/umlaut-scripts')
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # bundled layout: umlaut_paths beside this script
 try:
-    from umlaut_paths import load_settings, save_settings
+    from umlaut_paths import load_settings, save_settings, APPLET_SCRIPT as _APPLET_SCRIPT
 except ImportError:
     load_settings = save_settings = None
+    _APPLET_SCRIPT = Path('/usr/local/bin/umlaut-scripts/umlaut_applet.py')
 
 
 class UmlautControl:
@@ -21,7 +23,7 @@ class UmlautControl:
     
     SERVICE_NAME  = "umlaut.service"
     CONFIG_PATH   = str(Path.home() / '.config' / 'umlaut' / 'settings.config.json')
-    APPLET_SCRIPT = "/usr/local/bin/umlaut-scripts/umlaut_applet.py"
+    APPLET_SCRIPT = str(_APPLET_SCRIPT)
     
     def __init__(self):
         self.using_systemd = self._check_systemd()

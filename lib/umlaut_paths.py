@@ -11,11 +11,42 @@ import logging
 logger = logging.getLogger('umlaut')
 
 # ── Installation paths ────────────────────────────────────────────────────
-INSTALL_DIR       = Path('/usr/local/bin/umlaut-scripts')
-UMLAUT_CTL        = Path('/usr/local/bin/umlaut')
+# Paths are resolved relative to this file so the same code runs from the
+# system install (/usr/local/bin/umlaut-scripts/) and from a bundled layout
+# (e.g. the Cinnamon applet's daemon/ directory). In a plain source checkout
+# (this file lives in lib/, next to no daemon) the system locations are used.
+_SYSTEM_INSTALL_DIR = Path('/usr/local/bin/umlaut-scripts')
+_SYSTEM_CTL         = Path('/usr/local/bin/umlaut')
+_SYSTEM_ICON_DIR    = Path('/usr/share/pixmaps/umlaut')
+
+
+def _resolve_install_dir(here: Path) -> Path:
+    """Directory holding the umlaut scripts: `here` if the daemon is next to
+    this file, else the system install directory."""
+    return here if (here / 'umlaut_daemon.py').is_file() else _SYSTEM_INSTALL_DIR
+
+
+def _resolve_ctl(install_dir: Path) -> Path:
+    """The `umlaut` control script: bundled next to the daemon, else system."""
+    bundled = install_dir / 'umlaut'
+    return bundled if bundled.is_file() else _SYSTEM_CTL
+
+
+def _resolve_icon_dir(install_dir: Path) -> Path:
+    """Bundled icon directory (beside or one level above the scripts) when not
+    running from the system install, else the system pixmaps directory."""
+    if install_dir != _SYSTEM_INSTALL_DIR:
+        for candidate in (install_dir / 'icons', install_dir.parent / 'icons'):
+            if candidate.is_dir():
+                return candidate
+    return _SYSTEM_ICON_DIR
+
+
+INSTALL_DIR       = _resolve_install_dir(Path(__file__).resolve().parent)
+UMLAUT_CTL        = _resolve_ctl(INSTALL_DIR)
 
 # ── Icon paths ────────────────────────────────────────────────────────────
-SYSTEM_ICON_DIR   = Path('/usr/share/pixmaps/umlaut')
+SYSTEM_ICON_DIR   = _resolve_icon_dir(INSTALL_DIR)
 
 # ── Runtime flags ────────────────────────────────────────────────────────
 TEST_MODE_FILE    = Path('/tmp/umlaut_test_mode')
