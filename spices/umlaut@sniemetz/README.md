@@ -2,7 +2,7 @@
 
 Panel applet for Ümlaut: system-wide keyboard compose sequences for Linux Mint (Cinnamon, X11).
 
-Hold your trigger key (default: Alt), press a compose key (e.g. `;`), release, then press a target key (`a` → `ä`). Works in every application. Sequences can also expand text snippets.
+Hold your trigger key (default: Alt), press a decoration key (e.g. `;`), release, then press a target key (`a` → `ä`). Works in every application. Sequences can also expand text snippets.
 
 ## Why Ümlaut
 
@@ -14,7 +14,7 @@ The applet shows the daemon state in the panel (running / stopped / failed), sta
 
 ## Requirements
 
-- Cinnamon 6.0 or newer, **X11 session** (Wayland is not supported: output uses `xdotool`)
+- Cinnamon 6.0 or newer, **X11 session** (Wayland is not supported)
 - `python3-evdev`, `xdotool`, `python3-gi`, `gir1.2-gtk-3.0` (installed by the first-run setup if missing; apt-based distributions)
 
 ## First-run setup
@@ -23,7 +23,7 @@ After adding the applet, its menu shows **Setup required** and lists what is mis
 
 1. Installs missing packages (`apt`).
 2. Writes `/etc/udev/rules.d/71-umlaut-uaccess.rules`, which gives the **logged-in desktop user** access to keyboards and `/dev/uinput` (`uaccess` ACL). No `input` group membership and no logout is needed.
-3. Copies default sequence files to `~/.config/umlaut/` (existing files are never overwritten).
+3. Copies default sequence files to `~/.config/umlaut/` (existing files are not overwritten).
 4. Installs and starts the user service `~/.config/systemd/user/umlaut.service`, enabled at login.
 
 **What the device access means.** The daemon reads every keystroke to detect sequences and types the result through a virtual keyboard. The access rule grants this to the user's own session, the same exposure as any program running in that session under X11. Other users and inactive sessions get nothing.
@@ -39,7 +39,7 @@ Use **Remove setup...** in the applet menu. It stops the service, removes the un
 - Sequence files and settings: `~/.config/umlaut/` (edit them with **Configure...**)
 - Icon sets: bundled with the applet; add your own in `~/.config/umlaut/icons/` as `name.active.png`, `name.inactive.png`, `name.error.png`, then set `icon_set` in the settings. A change shows up within a few seconds.
 
-## Using it next to the standalone install
+## The standalone install
 
 Ümlaut is also available as a standalone version with a tray icon (GitHub). Both cannot run at the same time: they use the same service name. If the standalone version or its tray icon is present, the applet shows **Conflicts with system install**. Uninstall the standalone version first.
 
