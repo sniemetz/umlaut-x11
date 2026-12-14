@@ -4,6 +4,12 @@ Panel applet for Ümlaut: system-wide keyboard compose sequences for Linux Mint 
 
 Hold your trigger key (default: Alt), press a compose key (e.g. `;`), release, then press a target key (`a` → `ä`). Works in every application. Sequences can also expand text snippets.
 
+## Why Ümlaut
+
+- AltGr and the compose key do not support the pattern *trigger + decoration, then target*, for example `Alt` + `;` and then `e` gives `ë`.
+- Frequently used snippets, such as an email address, can be tied to a sequence.
+- I did not find a simple solution with a user-friendly configuration UI.
+
 The applet shows the daemon state in the panel (running / stopped / failed), starts, stops and restarts it, and opens the sequence editor.
 
 ## Requirements

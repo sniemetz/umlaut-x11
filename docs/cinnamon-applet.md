@@ -240,3 +240,8 @@ Todo:
 - `service/umlaut` (ctl): does not launch the tray if the applet folder exists.
 - Applet side was already in place (conflict state: system dir or tray process).
 - Not done: guard in `uninstall.sh` (not needed); no `--force` override.
+
+## Shelved
+
+- Real USB hotplug test (needs spare USB keyboard): shelved 2026-12-14 by user.
+- pkexec trust model: not raised proactively; wait for Spices reviewers to comment (precedent: Sensors@claudiux).
