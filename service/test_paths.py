@@ -71,7 +71,7 @@ class TestTestModeFile(unittest.TestCase):
         with m.patch.dict(os.environ, {'XDG_RUNTIME_DIR': '/nonexistent-xyz'}), \
              m.patch('pathlib.Path.is_dir', return_value=False):
             self.assertEqual(up._resolve_test_mode_file(),
-                             Path(f'/tmp/umlaut-{os.getuid()}') / 'umlaut' / 'test_mode')
+                             Path.home() / '.cache' / 'umlaut' / 'test_mode')
 
 
 class TestBundledImport(unittest.TestCase):
