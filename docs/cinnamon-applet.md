@@ -197,7 +197,7 @@ Todo:
 - [x] (written; scripts tested with stubs 14/14, menu untested) `scripts/uninstall-{user,root}.sh` + menu "Remove setup..." (ConfirmDialog; user step first, then pkexec)
 - [ ] `spices/` validate + sync check
 - [ ] manual test on this machine (remove unit + rule, run setup from the applet) and on `tester` (fresh user, no configs)
-- [ ] README (Spices) requirements/first-run section; doc update
+- [x] README (Spices) requirements/first-run section (2026-12-14); [ ] doc update
 
 ## Open questions to research
 
@@ -233,3 +233,10 @@ Todo:
 - Regenerate the `.pot`: copy `spices/umlaut@sniemetz` into a scratch dir and run `cinnamon-spices-makepot umlaut@sniemetz` there (it works on cwd); then update `.po` files.
 - **Possibly too long** (menu strings longer than the longest English one, 31 chars; checked only by character count, not rendered): conflict label in de/da/nl (33), hu (32), fr (37), pt_BR (38), es/it (42); fr "Suppression de la configuration…" (34). Notifications and the error line wrap, so they are not flagged. Store description is longer than English (110 chars) in es 148, fr 160, hu 136, it 148, pt_BR 142.
 - Not yet checked visually in a non-English locale (`LANG=de_DE.UTF-8 cinnamon --replace`).
+
+## Duplicate guard (2026-12-14)
+
+- `install.sh` refuses (exit 1) when the applet is present for the target user: applet folder (incl. dangling symlink), `umlaut.service` referencing `umlaut@sniemetz`, or a running daemon from the applet path. Message: remove setup in applet menu, remove applet, re-run. Tested by `service/test_install_guard.sh` (9 checks, stubbed `pgrep`).
+- `service/umlaut` (ctl): does not launch the tray if the applet folder exists.
+- Applet side was already in place (conflict state: system dir or tray process).
+- Not done: guard in `uninstall.sh` (not needed); no `--force` override.

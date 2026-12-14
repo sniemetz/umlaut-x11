@@ -53,6 +53,9 @@ class UmlautControl:
             return  # No graphical session — skip silently
         if self._applet_running():
             return  # Already running
+        # The Cinnamon applet replaces the tray; never run both.
+        if (Path.home() / '.local/share/cinnamon/applets/umlaut@sniemetz').exists():
+            return
         applet = Path(self.APPLET_SCRIPT)
         if not applet.exists():
             return

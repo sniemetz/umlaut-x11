@@ -45,6 +45,38 @@ fi
 USER_HOME=$(getent passwd "$ACTUAL_USER" | cut -d: -f6)
 echo -e "Installing for user: ${GREEN}$ACTUAL_USER${NC}"
 
+# --- BEGIN applet conflict guard (tested by service/test_install_guard.sh) ---
+# The Cinnamon applet (Spices) and this install use the same service name and
+# unit file; they must not coexist. Prints reasons and returns 0 if the applet
+# is present for the user (directory, unit pointing into it, or running daemon).
+applet_conflict() {
+    local home="$1" user="$2" found=1
+    local applet_dir="$home/.local/share/cinnamon/applets/umlaut@sniemetz"
+    local unit="$home/.config/systemd/user/umlaut.service"
+    if [ -e "$applet_dir" ] || [ -L "$applet_dir" ]; then
+        echo "  - applet folder: $applet_dir"; found=0
+    fi
+    if [ -f "$unit" ] && grep -q 'umlaut@sniemetz' "$unit" 2>/dev/null; then
+        echo "  - service unit set up by the applet: $unit"; found=0
+    fi
+    if pgrep -u "$user" -f 'umlaut@sniemetz/.*umlaut_daemon\.py' >/dev/null 2>&1; then
+        echo "  - daemon from the applet is running"; found=0
+    fi
+    return $found
+}
+# --- END applet conflict guard ---
+if reasons=$(applet_conflict "$USER_HOME" "$ACTUAL_USER"); then
+    echo ""
+    echo -e "${RED}ERROR: The Ümlaut Cinnamon applet is installed. Both cannot run side by side.${NC}"
+    echo "$reasons"
+    echo ""
+    echo "Remove the applet first:"
+    echo "  1. Applet menu: \"Remove setup...\""
+    echo "  2. Cinnamon Settings > Applets: remove the Umlaut applet"
+    echo "  3. Run this installer again"
+    exit 1
+fi
+
 # Check dependencies
 echo -e "\n${YELLOW}Checking dependencies...${NC}"
 DEPS_MISSING=0
