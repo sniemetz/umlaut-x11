@@ -226,3 +226,10 @@ Todo:
 - Candidate mitigation (only if reproducible): daemon waits until no key is held before grabbing (`device.active_keys()`).
 - Re-check on `tester` (fresh user, fresh rule).
 - Fresh-user test on `tester` (2026-12-13): full setup via applet worked, touchpad unaffected, compose works. Freeze not reproduced (1 of 3 setups on the main account). Treated as one-off; revisit only if it recurs.
+
+## Translations (2026-12-14)
+
+- `po/` ships `umlaut@sniemetz.pot` + `da de es fr hu it nl pt_BR` (same set as YASM). **Machine translation** (Last-Translator says so); all strings are complete sentences with `%s` (no concatenation). `msgfmt --check` clean.
+- Regenerate the `.pot`: copy `spices/umlaut@sniemetz` into a scratch dir and run `cinnamon-spices-makepot umlaut@sniemetz` there (it works on cwd); then update `.po` files.
+- **Possibly too long** (menu strings longer than the longest English one, 31 chars; checked only by character count, not rendered): conflict label in de/da/nl (33), hu (32), fr (37), pt_BR (38), es/it (42); fr "Suppression de la configuration…" (34). Notifications and the error line wrap, so they are not flagged. Store description is longer than English (110 chars) in es 148, fr 160, hu 136, it 148, pt_BR 142.
+- Not yet checked visually in a non-English locale (`LANG=de_DE.UTF-8 cinnamon --replace`).

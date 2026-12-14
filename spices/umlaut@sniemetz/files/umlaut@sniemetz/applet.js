@@ -32,12 +32,12 @@ const SETUP_UNSUPPORTED = 2;   // setup-root.sh: no apt
 // Ported from applet/umlaut_applet.py (_STATE table). Per state: menu label,
 // icon state, and which control items are shown / enabled.
 const STATES = {
-  active:   { label: "🟢 Running",           icon: "active",   start: [true,  false], stop: [true,  true],  restart: [true,  true]  },
-  inactive: { label: "⚪ Stopped",            icon: "inactive", start: [true,  true],  stop: [true,  false], restart: [true,  false] },
-  failed:   { label: "🔴 Failed to start",   icon: "error",    start: [true,  true],  stop: [false, false], restart: [false, false] },
-  error:    { label: "🔴 Error - check log", icon: "error",    start: [true,  true],  stop: [false, false], restart: [false, false] },
-  setup:    { label: "⚙ Setup required",     icon: "inactive", start: [false, false], stop: [false, false], restart: [false, false] },
-  conflict: { label: "⚠ Conflicts with system install", icon: "error", start: [false, false], stop: [false, false], restart: [false, false] },
+  active:   { label: _("🟢 Running"),           icon: "active",   start: [true,  false], stop: [true,  true],  restart: [true,  true]  },
+  inactive: { label: _("⚪ Stopped"),            icon: "inactive", start: [true,  true],  stop: [true,  false], restart: [true,  false] },
+  failed:   { label: _("🔴 Failed to start"),   icon: "error",    start: [true,  true],  stop: [false, false], restart: [false, false] },
+  error:    { label: _("🔴 Error - check log"), icon: "error",    start: [true,  true],  stop: [false, false], restart: [false, false] },
+  setup:    { label: _("⚙ Setup required"),     icon: "inactive", start: [false, false], stop: [false, false], restart: [false, false] },
+  conflict: { label: _("⚠ Conflicts with system install"), icon: "error", start: [false, false], stop: [false, false], restart: [false, false] },
 };
 
 function toStr(x) {
@@ -177,12 +177,12 @@ class UmlautApplet extends Applet.IconApplet {
     this.state = state;
     const s = STATES[state];
     this.statusItem.label.set_text(s.label);
-    this.set_applet_tooltip("Ümlaut: " + s.label);
+    this.set_applet_tooltip(_("Ümlaut: %s").format(s.label));
     this._setIcon(s.icon);
 
     const msg = (state === "failed" || state === "error") ? this.configErrorMsg :
                 state === "conflict" ? _("Uninstall the system version first.") :
-                state === "setup" ? _("Missing: ") + this._missing().join(", ") : "";
+                state === "setup" ? _("Missing: %s").format(this._missing().join(", ")) : "";
     this.errorItem.label.set_text(msg);
     this.errorItem.actor.visible = msg !== "";
 
@@ -320,7 +320,7 @@ class UmlautApplet extends Applet.IconApplet {
       if (code !== 0) {
         this._updateStatus();   // may flip to the sticky failed state
         if (!this.configError)
-          Main.notifyError(_("Ümlaut"), `${verb}: ${err || _("command failed")}`);
+          Main.notifyError(_("Ümlaut"), _("Command failed: %s").format(err || _("unknown error")));
         this.expectedRunning = null;
         return;
       }
@@ -341,7 +341,7 @@ class UmlautApplet extends Applet.IconApplet {
       try {
         Util.spawn(["python3", script]);
       } catch (e) {
-        Main.notifyError(_("Ümlaut"), _("Failed to open config manager: ") + e.message);
+        Main.notifyError(_("Ümlaut"), _("Failed to open config manager: %s").format(e.message));
       }
     });
   }
@@ -376,7 +376,7 @@ class UmlautApplet extends Applet.IconApplet {
     const needRoot = this.depsMissing !== false || !GLib.file_test(UDEV_RULE, GLib.FileTest.EXISTS);
     const runUser = () => {
       run(`bash ${GLib.shell_quote(userScript)}`, (out, err, code) => {
-        if (code !== 0) return finish(false, _("Setup failed: ") + cleanLogLine(err || out || _("user step failed")));
+        if (code !== 0) return finish(false, _("Setup failed: %s").format(cleanLogLine(err || out || _("user step failed"))));
         this.expectedRunning = true;
         finish(true, _("Setup complete. Ümlaut is starting."));
       });
@@ -391,7 +391,7 @@ class UmlautApplet extends Applet.IconApplet {
       if (code === PKEXEC_FAILED) return finish(false, _("Setup failed: could not authenticate."));
       if (code === SETUP_UNSUPPORTED)
         return finish(false, _("Setup needs apt. Install manually: python3-evdev xdotool python3-gi gir1.2-gtk-3.0"));
-      if (code !== 0) return finish(false, _("Setup failed: ") + cleanLogLine(err || out || _("privileged step failed")));
+      if (code !== 0) return finish(false, _("Setup failed: %s").format(cleanLogLine(err || out || _("privileged step failed"))));
       runUser();
     });
   }
@@ -432,11 +432,11 @@ class UmlautApplet extends Applet.IconApplet {
 
     run(`bash ${GLib.shell_quote(userScript)}`, (out, err, code) => {
       if (this.destroyed) return;
-      if (code !== 0) return finish(false, _("Removal failed: ") + cleanLogLine(err || out || _("user step failed")));
+      if (code !== 0) return finish(false, _("Removal failed: %s").format(cleanLogLine(err || out || _("user step failed"))));
       run(`pkexec ${GLib.shell_quote(rootScript)}`, (out2, err2, code2) => {
         if (code2 === PKEXEC_DISMISSED) return finish(false, _("Service removed, but the device access rule is still installed (authorization not given). Run \"Remove setup\" again to finish."));
         if (code2 === PKEXEC_FAILED) return finish(false, _("Service removed, but could not authenticate to remove the device access rule."));
-        if (code2 !== 0) return finish(false, _("Removal failed: ") + cleanLogLine(err2 || out2 || _("privileged step failed")));
+        if (code2 !== 0) return finish(false, _("Removal failed: %s").format(cleanLogLine(err2 || out2 || _("privileged step failed"))));
         finish(true, _("Setup removed."));
       });
     });
